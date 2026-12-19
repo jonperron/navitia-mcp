@@ -80,7 +80,7 @@ def _to_json(value: Any) -> Any:
 def search_places(region_id: str, query: str) -> list:
     """Find stop areas, addresses and points of interest by name in a Navitia region
     (e.g. region_id "sncf" or "fr-idf"). Use the returned ids in the other tools."""
-    return _to_json(_client().places.list_places(region_id, PlaceRequest(query=query)))
+    return _to_json(_client().places.list_places(region_id, PlaceRequest(query=query)).results)
 
 
 @tool
@@ -101,27 +101,28 @@ def plan_journey(
         datetime_represents="arrival" if arrive_by else "departure",
         max_nb_journeys=max_journeys,
     )
-    return _to_json(_client().journeys.list_journeys_with_region_id(region_id, request))
+    return _to_json(_client().journeys.list_journeys_with_region_id(region_id, request).results)
 
 
 @tool
 def next_departures(region_id: str, stop_area_id: str, count: int = 10) -> list:
     """List the next departures from a stop area."""
-    request = DepartureRequest()
-    request.count = count  # count is a class attribute, not a constructor argument
-    departures, _ = _client().departures.list_departures_by_region_id_and_path(
-        region_id, f"stop_areas/{stop_area_id}", request
+    response = _client().departures.list_departures_by_region_id_and_path(
+        region_id, f"stop_areas/{stop_area_id}", DepartureRequest(count=count)
     )
-    return _to_json(departures)
+    return _to_json(response.results)
 
 
 @tool
 def traffic_reports(region_id: str) -> dict:
     """List current disruptions affecting the network of a region."""
-    disruptions, reports, _ = _client().traffic_reports.list_traffic_reports(
+    response = _client().traffic_reports.list_traffic_reports(
         TrafficReportRequest(), region_id=region_id
     )
-    return {"disruptions": _to_json(disruptions), "traffic_reports": _to_json(reports)}
+    return {
+        "disruptions": _to_json(response.disruptions),
+        "traffic_reports": _to_json(response.results),
+    }
 
 
 def main() -> None:
