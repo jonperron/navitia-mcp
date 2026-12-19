@@ -502,7 +502,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "mcp", specifier = ">=2.3,<3" },
-    { name = "python-navitia-client", specifier = ">=3.0.1" },
+    { name = "python-navitia-client", specifier = ">=4.0.0" },
 ]
 
 [package.metadata.requires-dev]
@@ -721,14 +721,14 @@ wheels = [
 
 [[package]]
 name = "python-navitia-client"
-version = "3.0.1"
+version = "4.1.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "requests" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/02/4e/cbd4c46cc73f4b4bdf28a4264d32d10b0deb6251e6cab8d5acfb3ef2ff37/python_navitia_client-3.0.1.tar.gz", hash = "sha256:b83ee94264bd7ed5ecac55d30cab5f8d846cc328a6f1491c260ade0b6dc58ebe", size = 39329, upload-time = "2026-04-19T17:08:43.534Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/b9/02/c22fc19f6be87235e9bedd2dafd5c9c43e9433d1ec8f9c778be4a270c39b/python_navitia_client-4.1.0.tar.gz", hash = "sha256:42e89588b418d8be939249c948bf5c7616987c9cbb408af9a40702d606643f4b", size = 49550, upload-time = "2026-12-18T17:33:34.077Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/9a/b4/3b11e66b740a02047914739905e671086e08912104405d254f0b22051160/python_navitia_client-3.0.1-py3-none-any.whl", hash = "sha256:f525d95d6700298f3401409e76d4099a5cb0e11bb028cf4b6a6cb1fa77bb5e34", size = 93116, upload-time = "2026-04-19T17:08:42.11Z" },
+    { url = "https://files.pythonhosted.org/packages/72/93/ae8941e816e2f6e278da42e96b39c5495867dd3a1c13bc55bd3a93d3279b/python_navitia_client-4.1.0-py3-none-any.whl", hash = "sha256:016bceaa1cc232b3ff281d42c0b9506cba22dc437c1af9221a8466423e435726", size = 108838, upload-time = "2026-12-18T17:33:32.807Z" },
 ]
 
 [[package]]
