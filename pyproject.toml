@@ -19,3 +19,6 @@ navitia-mcp = "navitia_mcp.server:main"
 
 [dependency-groups]
 dev = ["pytest"]
+
+[tool.ruff]
+line-length = 100
