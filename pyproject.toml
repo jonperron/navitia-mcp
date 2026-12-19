@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "navitia-mcp"
+version = "0.1.0"
+description = "MCP server exposing Navitia public-transport APIs"
+readme = "README.md"
+license = {text = "MIT License"}
+requires-python = ">=3.12"
+dependencies = [
+    "mcp>=2.3,<3",
+    "python-navitia-client>=3.0.1",
+]
+
+[project.scripts]
+navitia-mcp = "navitia_mcp.server:main"
+
+[dependency-groups]
+dev = ["pytest"]
