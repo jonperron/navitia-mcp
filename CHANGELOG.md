@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/jonperron/navitia-mcp/compare/navitia-mcp-v1.0.0...navitia-mcp-v1.1.0) (2026-12-19)
+
+
+### Features
+
+* add seven navitia tools ([#4](https://github.com/jonperron/navitia-mcp/issues/4)) ([81d11b9](https://github.com/jonperron/navitia-mcp/commit/81d11b99d4bbd6c1c8085b8c7b4b0cbc54135c9d))
+
 ## [1.0.0](https://github.com/jonperron/navitia-mcp/compare/navitia-mcp-v0.1.0...navitia-mcp-v1.0.0) (2026-12-19)
 
 

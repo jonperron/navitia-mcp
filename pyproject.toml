@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "navitia-mcp"
-version = "1.0.0"
+version = "1.1.0"
 description = "MCP server exposing Navitia public-transport APIs"
 readme = "README.md"
 license = {text = "MIT License"}
