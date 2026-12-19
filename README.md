@@ -94,6 +94,9 @@ The container speaks MCP over stdio, so keep `-i`. In a client config use
 `"command": "docker"` with `"args": ["run", "-i", "--rm", "-e", "NAVITIA_TOKEN", "navitia-mcp"]`
 (a bare `-e NAVITIA_TOKEN` passes the value from the client's `env`).
 
+Released images are published to `ghcr.io/jonperron/navitia-mcp` (tags `X.Y.Z` and `X.Y`),
+so `docker pull ghcr.io/jonperron/navitia-mcp` works without building.
+
 ## Glama
 
 The repository is set up for hosting on [Glama](https://glama.ai) (`glama.json`,
