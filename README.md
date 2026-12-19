@@ -14,20 +14,84 @@ built on [python-navitia-client](https://github.com/jonperron/python-navitia-cli
 
 Bulky fields (`geojson`, `path`, `links`) are dropped from responses to save model context.
 
-## Run
+## Configuration
 
-Requires a Navitia token in `NAVITIA_TOKEN`.
+| Variable | Required | Description |
+|---|---|---|
+| `NAVITIA_TOKEN` | Yes, for tool calls | Your [Navitia API token](https://navitia.io). Without it the server still starts and lists its tools, but every tool call returns an error saying it is not set. |
 
-```bash
-uv sync
-NAVITIA_TOKEN=... uv run navitia-mcp
-```
+## Client setup
 
-Add it to Claude Code:
+Install the dependencies first: `uv sync`.
+
+### Claude Code
 
 ```bash
 claude mcp add navitia -e NAVITIA_TOKEN=... -- uv --directory /path/to/navitia-mcp run navitia-mcp
 ```
+
+### Claude Desktop, Cursor, Windsurf and other `mcpServers` clients
+
+Add to `claude_desktop_config.json`, `~/.cursor/mcp.json`,
+`~/.codeium/windsurf/mcp_config.json` or your client's equivalent:
+
+```json
+{
+  "mcpServers": {
+    "navitia": {
+      "command": "uv",
+      "args": ["--directory", "/path/to/navitia-mcp", "run", "navitia-mcp"],
+      "env": { "NAVITIA_TOKEN": "..." }
+    }
+  }
+}
+```
+
+### VS Code
+
+`.vscode/mcp.json`. The `inputs` entry makes VS Code prompt for the token once
+and store it, so it never lands in the file:
+
+```json
+{
+  "inputs": [
+    {
+      "type": "promptString",
+      "id": "navitia-token",
+      "description": "Navitia API token",
+      "password": true
+    }
+  ],
+  "servers": {
+    "navitia": {
+      "type": "stdio",
+      "command": "uv",
+      "args": ["--directory", "/path/to/navitia-mcp", "run", "navitia-mcp"],
+      "env": { "NAVITIA_TOKEN": "${input:navitia-token}" }
+    }
+  }
+}
+```
+
+Then run **MCP: List Servers** from the command palette and start `navitia`;
+its tools show up in Copilot Chat's agent mode.
+
+## Docker
+
+```bash
+docker build -t navitia-mcp .
+docker run -i --rm -e NAVITIA_TOKEN=... navitia-mcp
+```
+
+The container speaks MCP over stdio, so keep `-i`. In a client config use
+`"command": "docker"` with `"args": ["run", "-i", "--rm", "-e", "NAVITIA_TOKEN", "navitia-mcp"]`
+(a bare `-e NAVITIA_TOKEN` passes the value from the client's `env`).
+
+## Glama
+
+The repository is set up for hosting on [Glama](https://glama.ai) (`glama.json`,
+`Dockerfile`). Glama runs the stdio server and exposes it over Streamable HTTP.
+Set `NAVITIA_TOKEN` in the Glama deployment environment.
 
 ## Test
 
