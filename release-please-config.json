@@ -3,7 +3,14 @@
   "packages": {
     ".": {
       "release-type": "python",
-      "package-name": "navitia-mcp"
+      "package-name": "navitia-mcp",
+      "extra-files": [
+        {
+          "type": "toml",
+          "path": "uv.lock",
+          "jsonpath": "$.package[?(@.name.value=='navitia-mcp')].version"
+        }
+      ]
     }
   }
 }
