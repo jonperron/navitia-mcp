@@ -97,4 +97,6 @@ Set `NAVITIA_TOKEN` in the Glama deployment environment.
 
 ```bash
 uv run pytest
+uvx ruff format --check .
+uvx ruff check .
 ```
