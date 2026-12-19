@@ -7,12 +7,19 @@ built on [python-navitia-client](https://github.com/jonperron/python-navitia-cli
 
 | Tool | What it does |
 |------|--------------|
+| `list_regions` | Navitia regions and their ids. Start here when the region is unknown. |
 | `search_places` | Find stop areas, addresses and POIs by name. Gives the ids the other tools need. |
+| `places_nearby` | Stops and POIs within a distance of a coordinate. |
+| `reverse_geocode` | Address at a coordinate. |
+| `search_lines` | Find lines and networks by name. |
 | `plan_journey` | Plan journeys between two place ids or `lon;lat` coordinates. |
 | `next_departures` | Next departures from a stop area. |
+| `next_arrivals` | Next arrivals at a stop area. |
+| `stop_schedules` | Timetable of a stop (optionally for one line), or of a whole line. |
 | `traffic_reports` | Current disruptions in a region. |
+| `line_reports` | Current disruptions per line, or for one line. |
 
-Bulky fields (`geojson`, `path`, `links`) are dropped from responses to save model context.
+Bulky fields (`geojson`, `path`, `links`, `shape`) are dropped from responses to save model context.
 
 ## Configuration
 

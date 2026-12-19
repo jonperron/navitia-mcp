@@ -67,3 +67,82 @@ def test_traffic_reports_splits_results_and_disruptions():
             "disruptions": [{"id": "d"}],
             "traffic_reports": [{"id": "r"}],
         }
+
+
+def _call(tool, **kwargs):
+    client = MagicMock()
+    with patch.object(server, "_client", return_value=client):
+        return tool(**kwargs), client
+
+
+def test_list_regions_drops_shapes():
+    client = MagicMock()
+    client.coverage.list_covered_areas.return_value = NavitiaResponse(
+        results=[{"id": "sncf", "shape": "MULTIPOLYGON(...)"}]
+    )
+    with patch.object(server, "_client", return_value=client):
+        assert server.list_regions() == [{"id": "sncf"}]
+
+
+def test_places_nearby_passes_distance_and_count():
+    _, client = _call(
+        server.places_nearby, region_id="sncf", lon=2.3, lat=48.8, distance_m=200, count=5
+    )
+    region, lon, lat, request = (
+        client.places_nearby.list_objects_by_region_id_and_coordinates.call_args.args
+    )
+    assert (region, lon, lat, request.distance, request.count) == ("sncf", 2.3, 48.8, 200, 5)
+
+
+def test_search_lines_restricts_to_lines_and_networks():
+    _, client = _call(server.search_lines, region_id="sncf", query="RER A")
+    region, request = client.pt_objects.list_public_transport_objects.call_args.args
+    assert (region, request.query, tuple(request.type)) == ("sncf", "RER A", ("network", "line"))
+
+
+def test_next_arrivals_sets_count_and_path():
+    _, client = _call(server.next_arrivals, region_id="sncf", stop_area_id="stop_area:X", count=3)
+    region, path, request = client.arrivals.list_arrivals_by_region_id_and_path.call_args.args
+    assert (region, path, request.count) == ("sncf", "stop_areas/stop_area:X", 3)
+
+
+def test_stop_schedules_picks_endpoint_and_path():
+    when = "2026-01-01T08:00:00"
+    _, client = _call(
+        server.stop_schedules, region_id="r", stop_area_id="sa", line_id="l", datetime_iso=when
+    )
+    _, path, request = (
+        client.stop_schedules.list_stop_schedules_by_region_id_and_path.call_args.args
+    )
+    assert (path, request.from_datetime) == ("lines/l/stop_areas/sa", datetime(2026, 1, 1, 8))
+
+    _, client = _call(server.stop_schedules, region_id="r", line_id="l")
+    _, path, _ = client.route_schedules.list_route_schedules_by_region_id_and_path.call_args.args
+    assert path == "lines/l"
+
+    with pytest.raises(ToolError, match="stop_area_id"):
+        server.stop_schedules(region_id="r")
+
+
+def test_line_reports_filters_by_line():
+    client = MagicMock()
+    client.line_reports.list_line_reports.return_value = NavitiaResponse(
+        results=[{"id": "lr"}], disruptions=[{"id": "d"}]
+    )
+    with patch.object(server, "_client", return_value=client):
+        assert server.line_reports("sncf", line_id="line:A") == {
+            "disruptions": [{"id": "d"}],
+            "line_reports": [{"id": "lr"}],
+        }
+    assert client.line_reports.list_line_reports.call_args.kwargs["resource_path"] == "lines/line:A"
+
+
+def test_reverse_geocode_with_and_without_region():
+    _, client = _call(server.reverse_geocode, lon=2.3, lat=48.8, region_id="sncf")
+    geocoding = client.inverted_geocoding
+    geocoding.get_address_from_region_id_and_coordinates.assert_called_once_with("sncf", 2.3, 48.8)
+
+    _, client = _call(server.reverse_geocode, lon=2.3, lat=48.8)
+    client.inverted_geocoding.get_address_and_region_from_coordinates.assert_called_once_with(
+        2.3, 48.8
+    )
