@@ -66,4 +66,4 @@ jobs:
             | timeout 30 docker run -i --rm navitia-mcp:ci)
           echo "$out"
           tools=$(echo "$out" | jq -r 'select(.id == 2) | .result.tools[].name' | sort | tr '\n' ' ')
-          test "$tools" = "next_departures plan_journey search_places traffic_reports "
+          test "$tools" = "line_reports list_regions next_arrivals next_departures places_nearby plan_journey reverse_geocode search_lines search_places stop_schedules traffic_reports "
