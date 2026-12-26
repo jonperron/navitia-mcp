@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.0](https://github.com/jonperron/navitia-mcp/compare/navitia-mcp-v1.1.0...navitia-mcp-v1.2.0) (2026-12-26)
+
+
+### Features
+
+* document tool parameters, outputs and read-only annotations ([#8](https://github.com/jonperron/navitia-mcp/issues/8)) ([f90f956](https://github.com/jonperron/navitia-mcp/commit/f90f95641f6b1662d1b0ee5bd626045b7bb9e5ea))
+* publish output schemas for every tool ([#10](https://github.com/jonperron/navitia-mcp/issues/10)) ([6ba3c3e](https://github.com/jonperron/navitia-mcp/commit/6ba3c3e474982f2d8b45254eae2397d499bb7193))
+
 ## [1.1.0](https://github.com/jonperron/navitia-mcp/compare/navitia-mcp-v1.0.0...navitia-mcp-v1.1.0) (2026-12-19)
 
 
