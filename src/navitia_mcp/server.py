@@ -29,6 +29,18 @@ from navitia_client.entities.request.stop_schedule import StopScheduleRequest
 from navitia_client.entities.request.traffic_report import TrafficReportRequest
 from pydantic import Field
 
+from navitia_mcp.models import (
+    Journey,
+    LineReports,
+    Passage,
+    Place,
+    PtObject,
+    Region,
+    RouteSchedule,
+    StopSchedule,
+    TrafficReports,
+)
+
 # Bulky fields that cost the model context without helping it answer.
 DROPPED_KEYS = {"geojson", "path", "links", "shape"}
 
@@ -112,7 +124,7 @@ def _to_json(value: Any) -> Any:
 
 
 @tool
-def list_regions() -> list:
+def list_regions() -> list[Region]:
     """List the Navitia regions (coverages) with their id, name and validity period.
     Call this first when you do not know which region_id covers the place the user asks
     about. Region shapes are omitted."""
@@ -123,7 +135,7 @@ def list_regions() -> list:
 def search_places(
     region_id: RegionId,
     query: Annotated[str, Field(description='Free-text name, e.g. "Gare de Lyon".')],
-) -> list:
+) -> list[Place]:
     """Find stop areas, addresses and points of interest by name in a Navitia region.
     Each result has an id, a name and an embedded_type; use the ids in plan_journey,
     next_departures, next_arrivals and stop_schedules. To search by coordinate instead,
@@ -147,7 +159,7 @@ def plan_journey(
     max_journeys: Annotated[
         int, Field(ge=1, description="Maximum number of alternative journeys to return.")
     ] = 3,
-) -> list:
+) -> list[Journey]:
     """Plan door-to-door public-transport journeys between two places, with real-time data
     where available. Each journey lists its departure and arrival times, duration,
     transfers and sections (walking, lines taken, stops). Use this to get from A to B;
@@ -164,7 +176,9 @@ def plan_journey(
 
 
 @tool
-def next_departures(region_id: RegionId, stop_area_id: StopAreaId, count: Count = 10) -> list:
+def next_departures(
+    region_id: RegionId, stop_area_id: StopAreaId, count: Count = 10
+) -> list[Passage]:
     """List the next departures from a stop area over the coming 24 hours, soonest first,
     using real-time data where available. Each departure gives the line, direction and
     base and real-time departure times. Use next_arrivals for trains or buses arriving,
@@ -177,7 +191,7 @@ def next_departures(region_id: RegionId, stop_area_id: StopAreaId, count: Count 
 
 
 @tool
-def traffic_reports(region_id: RegionId) -> dict:
+def traffic_reports(region_id: RegionId) -> TrafficReports:
     """List the disruptions currently affecting a region's networks, grouped by network.
     Returns "traffic_reports" (each network with the lines and stops impacted, by
     disruption id) and "disruptions" (each with severity, cause, messages and application
@@ -198,7 +212,7 @@ def places_nearby(
     lat: Lat,
     distance_m: Annotated[int, Field(ge=1, description="Search radius in metres.")] = 500,
     count: Count = 10,
-) -> list:
+) -> list[Place]:
     """List stop areas, stop points and points of interest within distance_m metres of a
     coordinate, nearest first, each with its id and distance. Use it to find the stops
     near the user; use search_places to search by name."""
@@ -212,7 +226,7 @@ def places_nearby(
 def search_lines(
     region_id: RegionId,
     query: Annotated[str, Field(description='Line or network name, e.g. "RER A".')],
-) -> list:
+) -> list[PtObject]:
     """Find lines and networks by name (e.g. "RER A", "TER Bretagne").
     Use the returned line ids in stop_schedules and line_reports."""
     request = PublicTransportObjectRequest(query=query, type=("network", "line"))
@@ -220,7 +234,9 @@ def search_lines(
 
 
 @tool
-def next_arrivals(region_id: RegionId, stop_area_id: StopAreaId, count: Count = 10) -> list:
+def next_arrivals(
+    region_id: RegionId, stop_area_id: StopAreaId, count: Count = 10
+) -> list[Passage]:
     """List the next arrivals at a stop area over the coming 24 hours, soonest first,
     using real-time data where available. Each arrival gives the line, origin direction
     and base and real-time arrival times. Use next_departures for what leaves the stop,
@@ -241,7 +257,7 @@ def stop_schedules(
         str | None, Field(description="Line id from search_lines, to restrict to one line.")
     ] = None,
     datetime_iso: DatetimeIso = None,
-) -> list:
+) -> list[StopSchedule] | list[RouteSchedule]:
     """Timetables for the 24 hours from datetime_iso, in the region's local time.
     With stop_area_id: one timetable per route serving the stop, limited to line_id if
     given. With only line_id: the whole line's timetable, one row per stop. Give at least
@@ -269,7 +285,7 @@ def line_reports(
     line_id: Annotated[
         str | None, Field(description="Line id from search_lines; omit for every line.")
     ] = None,
-) -> dict:
+) -> LineReports:
     """List current disruptions per line in a region, or for one line if line_id is given.
     Returns "line_reports" (each line with its impacted objects) and "disruptions".
     Use traffic_reports instead for a per-network overview."""
@@ -291,7 +307,7 @@ def reverse_geocode(
     region_id: Annotated[
         str | None, Field(description="Region id from list_regions; omit to let Navitia find it.")
     ] = None,
-) -> list:
+) -> list[Place]:
     """Find the address at a coordinate, with its id usable as a place in plan_journey.
     Without region_id, Navitia also finds the region."""
     geocoding = _client().inverted_geocoding

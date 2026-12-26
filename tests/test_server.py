@@ -155,5 +155,29 @@ def test_every_tool_is_read_only_and_documents_its_parameters():
     assert len(tools) == 11
     for t in tools:
         assert t.annotations.read_only_hint, t.name
+        assert t.output_schema, t.name
         for name, prop in t.input_schema.get("properties", {}).items():
             assert prop.get("description"), f"{t.name}.{name}"
+
+
+def test_structured_output_keeps_undeclared_navitia_keys():
+    import asyncio
+
+    client = MagicMock()
+    client.departures.list_departures_by_region_id_and_path.return_value = NavitiaResponse(
+        results=[
+            {
+                "stop_date_time": {"departure_date_time": "2026-01-01T08:00:00", "links": []},
+                "route": {"id": "route:A"},
+                "stop_point": {"id": "sp"},
+                "extra": 1,
+            }
+        ]
+    )
+    with patch.object(server, "_client", return_value=client):
+        result = asyncio.run(
+            server.mcp.call_tool("next_departures", {"region_id": "r", "stop_area_id": "sa"})
+        )
+    (departure,) = result.structured_content["result"]
+    assert departure["extra"] == 1
+    assert departure["stop_date_time"]["departure_date_time"] == "2026-01-01T08:00:00"
