@@ -3,10 +3,11 @@ import enum
 import os
 from datetime import datetime
 from functools import cache, wraps
-from typing import Any
+from typing import Annotated, Any
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import ToolAnnotations
 from navitia_client import NavitiaClient
 from navitia_client.client.exceptions import (
     NavitiaAccessTokenMissingError,
@@ -26,6 +27,7 @@ from navitia_client.entities.request.public_transport_object import PublicTransp
 from navitia_client.entities.request.route_schedule import RouteScheduleRequest
 from navitia_client.entities.request.stop_schedule import StopScheduleRequest
 from navitia_client.entities.request.traffic_report import TrafficReportRequest
+from pydantic import Field
 
 # Bulky fields that cost the model context without helping it answer.
 DROPPED_KEYS = {"geojson", "path", "links", "shape"}
@@ -42,9 +44,31 @@ EXPECTED_ERRORS = (
 
 mcp = MCPServer("navitia")
 
+# Every tool only reads the public Navitia API.
+READ_ONLY = ToolAnnotations(read_only_hint=True, idempotent_hint=True, open_world_hint=True)
+
+RegionId = Annotated[
+    str,
+    Field(description='Navitia region (coverage) id, e.g. "sncf" or "fr-idf"; see list_regions.'),
+]
+StopAreaId = Annotated[
+    str,
+    Field(
+        description='Stop area id, e.g. "stop_area:SNCF:87391003", from search_places '
+        "or places_nearby."
+    ),
+]
+DatetimeIso = Annotated[
+    str | None,
+    Field(description='Local date-time in ISO 8601, e.g. "2026-03-14T08:30:00". Defaults to now.'),
+]
+Count = Annotated[int, Field(ge=1, description="Maximum number of results to return.")]
+Lon = Annotated[float, Field(description="Longitude in WGS84 decimal degrees, e.g. 2.3522.")]
+Lat = Annotated[float, Field(description="Latitude in WGS84 decimal degrees, e.g. 48.8566.")]
+
 
 def tool(fn):
-    """Register fn as an MCP tool, reporting expected failures to the model."""
+    """Register fn as a read-only MCP tool, reporting expected failures to the model."""
 
     @wraps(fn)
     def wrapper(*args, **kwargs):
@@ -53,7 +77,7 @@ def tool(fn):
         except EXPECTED_ERRORS as exc:
             raise ToolError(f"{type(exc).__name__}: {exc}") from exc
 
-    return mcp.tool()(wrapper)
+    return mcp.tool(annotations=READ_ONLY)(wrapper)
 
 
 @cache
@@ -89,29 +113,46 @@ def _to_json(value: Any) -> Any:
 
 @tool
 def list_regions() -> list:
-    """List the Navitia regions (coverages) and their ids. Call this first when you do not
-    know which region_id covers the place the user asks about."""
+    """List the Navitia regions (coverages) with their id, name and validity period.
+    Call this first when you do not know which region_id covers the place the user asks
+    about. Region shapes are omitted."""
     return _to_json(_client().coverage.list_covered_areas(CoverageRequest(count=100)).results)
 
 
 @tool
-def search_places(region_id: str, query: str) -> list:
-    """Find stop areas, addresses and points of interest by name in a Navitia region
-    (e.g. region_id "sncf" or "fr-idf"). Use the returned ids in the other tools."""
+def search_places(
+    region_id: RegionId,
+    query: Annotated[str, Field(description='Free-text name, e.g. "Gare de Lyon".')],
+) -> list:
+    """Find stop areas, addresses and points of interest by name in a Navitia region.
+    Each result has an id, a name and an embedded_type; use the ids in plan_journey,
+    next_departures, next_arrivals and stop_schedules. To search by coordinate instead,
+    use places_nearby."""
     return _to_json(_client().places.list_places(region_id, PlaceRequest(query=query)).results)
 
 
 @tool
 def plan_journey(
-    region_id: str,
-    from_id: str,
-    to_id: str,
-    datetime_iso: str | None = None,
-    arrive_by: bool = False,
-    max_journeys: int = 3,
+    region_id: RegionId,
+    from_id: Annotated[
+        str, Field(description='Origin: a place id from search_places, or "lon;lat".')
+    ],
+    to_id: Annotated[
+        str, Field(description='Destination: a place id from search_places, or "lon;lat".')
+    ],
+    datetime_iso: DatetimeIso = None,
+    arrive_by: Annotated[
+        bool, Field(description="If true, datetime_iso is the latest arrival time.")
+    ] = False,
+    max_journeys: Annotated[
+        int, Field(ge=1, description="Maximum number of alternative journeys to return.")
+    ] = 3,
 ) -> list:
-    """Plan public-transport journeys between two place ids or "lon;lat" coordinates.
-    datetime_iso defaults to now; set arrive_by to treat it as the arrival time."""
+    """Plan door-to-door public-transport journeys between two places, with real-time data
+    where available. Each journey lists its departure and arrival times, duration,
+    transfers and sections (walking, lines taken, stops). Use this to get from A to B;
+    to see what leaves a single stop, use next_departures instead. Fails with
+    NavitiaNotFoundError when no journey exists."""
     request = JourneyRequest(
         from_=from_id,
         to_=to_id,
@@ -123,8 +164,12 @@ def plan_journey(
 
 
 @tool
-def next_departures(region_id: str, stop_area_id: str, count: int = 10) -> list:
-    """List the next departures from a stop area."""
+def next_departures(region_id: RegionId, stop_area_id: StopAreaId, count: Count = 10) -> list:
+    """List the next departures from a stop area over the coming 24 hours, soonest first,
+    using real-time data where available. Each departure gives the line, direction and
+    base and real-time departure times. Use next_arrivals for trains or buses arriving,
+    stop_schedules for a full timetable at a given date, plan_journey to reach a
+    destination."""
     response = _client().departures.list_departures_by_region_id_and_path(
         region_id, f"stop_areas/{stop_area_id}", DepartureRequest(count=count)
     )
@@ -132,8 +177,11 @@ def next_departures(region_id: str, stop_area_id: str, count: int = 10) -> list:
 
 
 @tool
-def traffic_reports(region_id: str) -> dict:
-    """List current disruptions affecting the network of a region."""
+def traffic_reports(region_id: RegionId) -> dict:
+    """List the disruptions currently affecting a region's networks, grouped by network.
+    Returns "traffic_reports" (each network with the lines and stops impacted, by
+    disruption id) and "disruptions" (each with severity, cause, messages and application
+    periods). Use line_reports instead for disruptions of one line or grouped by line."""
     response = _client().traffic_reports.list_traffic_reports(
         TrafficReportRequest(), region_id=region_id
     )
@@ -145,10 +193,15 @@ def traffic_reports(region_id: str) -> dict:
 
 @tool
 def places_nearby(
-    region_id: str, lon: float, lat: float, distance_m: int = 500, count: int = 10
+    region_id: RegionId,
+    lon: Lon,
+    lat: Lat,
+    distance_m: Annotated[int, Field(ge=1, description="Search radius in metres.")] = 500,
+    count: Count = 10,
 ) -> list:
-    """List stop areas, stop points and points of interest within distance_m metres
-    of a coordinate."""
+    """List stop areas, stop points and points of interest within distance_m metres of a
+    coordinate, nearest first, each with its id and distance. Use it to find the stops
+    near the user; use search_places to search by name."""
     response = _client().places_nearby.list_objects_by_region_id_and_coordinates(
         region_id, lon, lat, PlacesNearbyRequest(distance=distance_m, count=count)
     )
@@ -156,7 +209,10 @@ def places_nearby(
 
 
 @tool
-def search_lines(region_id: str, query: str) -> list:
+def search_lines(
+    region_id: RegionId,
+    query: Annotated[str, Field(description='Line or network name, e.g. "RER A".')],
+) -> list:
     """Find lines and networks by name (e.g. "RER A", "TER Bretagne").
     Use the returned line ids in stop_schedules and line_reports."""
     request = PublicTransportObjectRequest(query=query, type=("network", "line"))
@@ -164,8 +220,11 @@ def search_lines(region_id: str, query: str) -> list:
 
 
 @tool
-def next_arrivals(region_id: str, stop_area_id: str, count: int = 10) -> list:
-    """List the next arrivals at a stop area."""
+def next_arrivals(region_id: RegionId, stop_area_id: StopAreaId, count: Count = 10) -> list:
+    """List the next arrivals at a stop area over the coming 24 hours, soonest first,
+    using real-time data where available. Each arrival gives the line, origin direction
+    and base and real-time arrival times. Use next_departures for what leaves the stop,
+    stop_schedules for a full timetable at a given date."""
     response = _client().arrivals.list_arrivals_by_region_id_and_path(
         region_id, f"stop_areas/{stop_area_id}", ArrivalRequest(count=count)
     )
@@ -174,13 +233,20 @@ def next_arrivals(region_id: str, stop_area_id: str, count: int = 10) -> list:
 
 @tool
 def stop_schedules(
-    region_id: str,
-    stop_area_id: str | None = None,
-    line_id: str | None = None,
-    datetime_iso: str | None = None,
+    region_id: RegionId,
+    stop_area_id: Annotated[
+        str | None, Field(description="Stop area id from search_places, to get its timetable.")
+    ] = None,
+    line_id: Annotated[
+        str | None, Field(description="Line id from search_lines, to restrict to one line.")
+    ] = None,
+    datetime_iso: DatetimeIso = None,
 ) -> list:
-    """Timetable from datetime_iso (default now). With stop_area_id: the stop's timetable,
-    limited to line_id if given. With only line_id: the whole line's timetable."""
+    """Timetables for the 24 hours from datetime_iso, in the region's local time.
+    With stop_area_id: one timetable per route serving the stop, limited to line_id if
+    given. With only line_id: the whole line's timetable, one row per stop. Give at least
+    one of the two, or the call fails. Use this for a timetable at a chosen date;
+    next_departures and next_arrivals are quicker for "what leaves or arrives now"."""
     if stop_area_id:
         path = f"stop_areas/{stop_area_id}"
         if line_id:
@@ -198,8 +264,15 @@ def stop_schedules(
 
 
 @tool
-def line_reports(region_id: str, line_id: str | None = None) -> dict:
-    """List current disruptions per line in a region, or for one line if line_id is given."""
+def line_reports(
+    region_id: RegionId,
+    line_id: Annotated[
+        str | None, Field(description="Line id from search_lines; omit for every line.")
+    ] = None,
+) -> dict:
+    """List current disruptions per line in a region, or for one line if line_id is given.
+    Returns "line_reports" (each line with its impacted objects) and "disruptions".
+    Use traffic_reports instead for a per-network overview."""
     response = _client().line_reports.list_line_reports(
         LineReportRequest(),
         region_id=region_id,
@@ -212,8 +285,15 @@ def line_reports(region_id: str, line_id: str | None = None) -> dict:
 
 
 @tool
-def reverse_geocode(lon: float, lat: float, region_id: str | None = None) -> list:
-    """Find the address at a coordinate. Without region_id, Navitia also finds the region."""
+def reverse_geocode(
+    lon: Lon,
+    lat: Lat,
+    region_id: Annotated[
+        str | None, Field(description="Region id from list_regions; omit to let Navitia find it.")
+    ] = None,
+) -> list:
+    """Find the address at a coordinate, with its id usable as a place in plan_journey.
+    Without region_id, Navitia also finds the region."""
     geocoding = _client().inverted_geocoding
     if region_id:
         response = geocoding.get_address_from_region_id_and_coordinates(region_id, lon, lat)
