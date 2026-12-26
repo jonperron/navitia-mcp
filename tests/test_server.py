@@ -146,3 +146,14 @@ def test_reverse_geocode_with_and_without_region():
     client.inverted_geocoding.get_address_and_region_from_coordinates.assert_called_once_with(
         2.3, 48.8
     )
+
+
+def test_every_tool_is_read_only_and_documents_its_parameters():
+    import asyncio
+
+    tools = asyncio.run(server.mcp.list_tools())
+    assert len(tools) == 11
+    for t in tools:
+        assert t.annotations.read_only_hint, t.name
+        for name, prop in t.input_schema.get("properties", {}).items():
+            assert prop.get("description"), f"{t.name}.{name}"
